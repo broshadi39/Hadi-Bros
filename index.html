@@ -1,0 +1,288 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Highway Racing Game</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #111;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    color: white;
+}
+
+h1 {
+    margin: 15px;
+    color: #00ff88;
+}
+
+#game {
+    width: 350px;
+    height: 550px;
+    background: #444;
+    margin: 15px auto;
+    position: relative;
+    overflow: hidden;
+    border: 5px solid white;
+}
+
+.line {
+    position: absolute;
+    width: 8px;
+    height: 70px;
+    background: white;
+    left: 171px;
+}
+
+.car {
+    position: absolute;
+    width: 45px;
+    height: 75px;
+    border-radius: 10px;
+    bottom: 20px;
+    font-size: 35px;
+    text-align: center;
+    line-height: 75px;
+}
+
+#player {
+    background: #00ccff;
+    left: 150px;
+}
+
+.enemy {
+    background: #ff3333;
+}
+
+#score {
+    font-size: 22px;
+    color: yellow;
+}
+
+#start, #restart {
+    padding: 12px 25px;
+    background: #00cc88;
+    border: none;
+    border-radius: 8px;
+    font-size: 17px;
+    cursor: pointer;
+    margin: 10px;
+}
+
+#gameOver {
+    display: none;
+    position: absolute;
+    top: 40%;
+    width: 100%;
+    background: rgba(0,0,0,0.9);
+    padding: 20px;
+    z-index: 10;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>🏎️ HIGHWAY RACER</h1>
+
+<div id="score">Score: 0</div>
+
+<div id="game">
+
+    <div class="line" style="top:0px"></div>
+    <div class="line" style="top:150px"></div>
+    <div class="line" style="top:300px"></div>
+    <div class="line" style="top:450px"></div>
+
+    <div id="player" class="car">🏎️</div>
+
+    <div id="gameOver">
+        <h2>GAME OVER!</h2>
+        <p id="finalScore"></p>
+        <button id="restart">Play Again</button>
+    </div>
+
+</div>
+
+<button id="start">START GAME</button>
+
+<p>Use ← → arrow keys to move your car.</p>
+
+<script>
+
+const game = document.getElementById("game");
+const player = document.getElementById("player");
+const scoreText = document.getElementById("score");
+
+let playerX = 150;
+let score = 0;
+let speed = 4;
+let playing = false;
+let enemies = [];
+let animation;
+let roadLines = [];
+
+document.querySelectorAll(".line").forEach(line => {
+    roadLines.push(line);
+});
+
+function startGame() {
+
+    if (playing) return;
+
+    playing = true;
+    score = 0;
+    speed = 4;
+    playerX = 150;
+
+    player.style.left = playerX + "px";
+
+    enemies.forEach(e => e.remove());
+    enemies = [];
+
+    document.getElementById("gameOver").style.display = "none";
+    document.getElementById("start").style.display = "none";
+
+    roadLines.forEach((line, i) => {
+        line.style.top = (i * 150) + "px";
+    });
+
+    createEnemy();
+
+    gameLoop();
+}
+
+function createEnemy() {
+
+    if (!playing) return;
+
+    const enemy = document.createElement("div");
+
+    enemy.className = "car enemy";
+    enemy.innerHTML = "🚗";
+
+    let lanes = [45, 150, 255];
+    let lane = lanes[Math.floor(Math.random() * lanes.length)];
+
+    enemy.style.left = lane + "px";
+    enemy.style.top = "-90px";
+
+    game.appendChild(enemy);
+    enemies.push(enemy);
+
+    setTimeout(createEnemy, Math.max(500, 1300 - score * 5));
+}
+
+function movePlayer(direction) {
+
+    if (!playing) return;
+
+    playerX += direction * 35;
+
+    playerX = Math.max(5, Math.min(300, playerX));
+
+    player.style.left = playerX + "px";
+}
+
+document.addEventListener("keydown", e => {
+
+    if (e.key === "ArrowLeft" || e.key === "a") {
+        movePlayer(-1);
+    }
+
+    if (e.key === "ArrowRight" || e.key === "d") {
+        movePlayer(1);
+    }
+
+});
+
+function collision(a, b) {
+
+    const r1 = a.getBoundingClientRect();
+    const r2 = b.getBoundingClientRect();
+
+    return !(
+        r1.bottom < r2.top ||
+        r1.top > r2.bottom ||
+        r1.right < r2.left ||
+        r1.left > r2.right
+    );
+}
+
+function gameLoop() {
+
+    if (!playing) return;
+
+    roadLines.forEach(line => {
+
+        let y = parseInt(line.style.top);
+
+        y += speed;
+
+        if (y > 550) y = -70;
+
+        line.style.top = y + "px";
+
+    });
+
+    enemies.forEach(enemy => {
+
+        let y = parseInt(enemy.style.top);
+
+        y += speed;
+
+        enemy.style.top = y + "px";
+
+        if (collision(player, enemy)) {
+            endGame();
+        }
+
+        if (y > 550) {
+
+            enemy.remove();
+
+            enemies = enemies.filter(e => e !== enemy);
+
+            score++;
+            scoreText.innerHTML = "Score: " + score;
+
+            speed = 4 + Math.floor(score / 5);
+
+        }
+
+    });
+
+    animation = requestAnimationFrame(gameLoop);
+}
+
+function endGame() {
+
+    playing = false;
+
+    cancelAnimationFrame(animation);
+
+    document.getElementById("gameOver").style.display = "block";
+
+    document.getElementById("finalScore").innerHTML =
+        "Your Score: " + score;
+
+    document.getElementById("start").style.display = "inline-block";
+}
+
+document.getElementById("start").onclick = startGame;
+document.getElementById("restart").onclick = startGame;
+
+</script>
+
+</body>
+</html>
