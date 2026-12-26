@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Highway Racing Game</title>
+<title>Star Catcher Game</title>
 
 <style>
 * {
@@ -14,274 +14,285 @@
 }
 
 body {
-    background: #111;
+    background: #080b20;
+    color: white;
     font-family: Arial, sans-serif;
     text-align: center;
-    color: white;
+    overflow: hidden;
+    touch-action: none;
 }
 
 h1 {
-    margin: 15px;
-    color: #00ff88;
+    margin: 12px;
+    color: #ffd700;
 }
 
 #game {
-    width: 350px;
-    height: 550px;
-    background: #444;
-    margin: 15px auto;
-    position: relative;
-    overflow: hidden;
-    border: 5px solid white;
+    display: block;
+    background: linear-gradient(#101a40, #25134c);
+    width: min(95vw, 500px);
+    height: min(65vh, 600px);
+    margin: 10px auto;
+    border: 3px solid #7665ff;
+    border-radius: 12px;
+    touch-action: none;
 }
 
-.line {
-    position: absolute;
-    width: 8px;
-    height: 70px;
-    background: white;
-    left: 171px;
-}
-
-.car {
-    position: absolute;
-    width: 45px;
-    height: 75px;
-    border-radius: 10px;
-    bottom: 20px;
-    font-size: 35px;
-    text-align: center;
-    line-height: 75px;
-}
-
-#player {
-    background: #00ccff;
-    left: 150px;
-}
-
-.enemy {
-    background: #ff3333;
-}
-
-#score {
-    font-size: 22px;
-    color: yellow;
-}
-
-#start, #restart {
-    padding: 12px 25px;
-    background: #00cc88;
-    border: none;
-    border-radius: 8px;
-    font-size: 17px;
-    cursor: pointer;
+.info {
+    font-size: 20px;
     margin: 10px;
 }
 
-#gameOver {
-    display: none;
-    position: absolute;
-    top: 40%;
-    width: 100%;
-    background: rgba(0,0,0,0.9);
-    padding: 20px;
-    z-index: 10;
+button {
+    padding: 14px 25px;
+    margin: 8px;
+    font-size: 20px;
+    border: none;
+    border-radius: 12px;
+    background: #7055ff;
+    color: white;
+    cursor: pointer;
+    touch-action: none;
 }
 
+button:active {
+    background: #ffb700;
+}
+
+.controls {
+    display: flex;
+    justify-content: center;
+    gap: 35px;
+}
+
+#message {
+    font-size: 20px;
+    color: #ffd700;
+    margin: 10px;
+}
 </style>
 </head>
 
 <body>
 
-<h1>🏎️ HIGHWAY RACER</h1>
+<h1>⭐ STAR CATCHER ⭐</h1>
 
-<div id="score">Score: 0</div>
+<div class="info">
+    Score: <span id="score">0</span>
+    &nbsp; | &nbsp;
+    Lives: <span id="lives">3</span>
+</div>
 
-<div id="game">
+<canvas id="game" width="500" height="600"></canvas>
 
-    <div class="line" style="top:0px"></div>
-    <div class="line" style="top:150px"></div>
-    <div class="line" style="top:300px"></div>
-    <div class="line" style="top:450px"></div>
+<div id="message">Collect stars and avoid rocks!</div>
 
-    <div id="player" class="car">🏎️</div>
-
-    <div id="gameOver">
-        <h2>GAME OVER!</h2>
-        <p id="finalScore"></p>
-        <button id="restart">Play Again</button>
-    </div>
-
+<div class="controls">
+    <button id="left">⬅ LEFT</button>
+    <button id="right">RIGHT ➡</button>
 </div>
 
 <button id="start">START GAME</button>
-
-<p>Use ← → arrow keys to move your car.</p>
+<button id="restart">RESTART</button>
 
 <script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
 
-const game = document.getElementById("game");
-const player = document.getElementById("player");
 const scoreText = document.getElementById("score");
+const livesText = document.getElementById("lives");
+const message = document.getElementById("message");
 
-let playerX = 150;
-let score = 0;
-let speed = 4;
-let playing = false;
-let enemies = [];
+let player, objects, score, lives;
+let running = false;
 let animation;
-let roadLines = [];
+let keys = {};
+let lastSpawn = 0;
+let speed = 3;
 
-document.querySelectorAll(".line").forEach(line => {
-    roadLines.push(line);
-});
+function resetGame() {
+    player = {
+        x: 220,
+        y: 525,
+        width: 60,
+        height: 45,
+        speed: 6
+    };
 
-function startGame() {
-
-    if (playing) return;
-
-    playing = true;
+    objects = [];
     score = 0;
-    speed = 4;
-    playerX = 150;
+    lives = 3;
+    speed = 3;
+    lastSpawn = 0;
 
-    player.style.left = playerX + "px";
+    scoreText.textContent = score;
+    livesText.textContent = lives;
+    message.textContent = "Collect stars and avoid rocks!";
+}
 
-    enemies.forEach(e => e.remove());
-    enemies = [];
+function drawPlayer() {
+    ctx.font = "45px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("🚀", player.x + 30, player.y + 38);
+}
 
-    document.getElementById("gameOver").style.display = "none";
-    document.getElementById("start").style.display = "none";
+function createObject() {
+    const isStar = Math.random() > 0.35;
 
-    roadLines.forEach((line, i) => {
-        line.style.top = (i * 150) + "px";
+    objects.push({
+        x: Math.random() * 450 + 15,
+        y: -30,
+        type: isStar ? "⭐" : "🪨",
+        speed: speed + Math.random() * 2
     });
-
-    createEnemy();
-
-    gameLoop();
 }
 
-function createEnemy() {
-
-    if (!playing) return;
-
-    const enemy = document.createElement("div");
-
-    enemy.className = "car enemy";
-    enemy.innerHTML = "🚗";
-
-    let lanes = [45, 150, 255];
-    let lane = lanes[Math.floor(Math.random() * lanes.length)];
-
-    enemy.style.left = lane + "px";
-    enemy.style.top = "-90px";
-
-    game.appendChild(enemy);
-    enemies.push(enemy);
-
-    setTimeout(createEnemy, Math.max(500, 1300 - score * 5));
-}
-
-function movePlayer(direction) {
-
-    if (!playing) return;
-
-    playerX += direction * 35;
-
-    playerX = Math.max(5, Math.min(300, playerX));
-
-    player.style.left = playerX + "px";
-}
-
-document.addEventListener("keydown", e => {
-
-    if (e.key === "ArrowLeft" || e.key === "a") {
-        movePlayer(-1);
-    }
-
-    if (e.key === "ArrowRight" || e.key === "d") {
-        movePlayer(1);
-    }
-
-});
-
-function collision(a, b) {
-
-    const r1 = a.getBoundingClientRect();
-    const r2 = b.getBoundingClientRect();
-
-    return !(
-        r1.bottom < r2.top ||
-        r1.top > r2.bottom ||
-        r1.right < r2.left ||
-        r1.left > r2.right
-    );
-}
-
-function gameLoop() {
-
-    if (!playing) return;
-
-    roadLines.forEach(line => {
-
-        let y = parseInt(line.style.top);
-
-        y += speed;
-
-        if (y > 550) y = -70;
-
-        line.style.top = y + "px";
-
+function drawObjects() {
+    objects.forEach(obj => {
+        ctx.font = "30px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(obj.type, obj.x, obj.y);
     });
+}
 
-    enemies.forEach(enemy => {
+function updateObjects() {
+    for (let i = objects.length - 1; i >= 0; i--) {
+        let obj = objects[i];
+        obj.y += obj.speed;
 
-        let y = parseInt(enemy.style.top);
+        let hit =
+            obj.x > player.x &&
+            obj.x < player.x + player.width &&
+            obj.y > player.y &&
+            obj.y < player.y + player.height;
 
-        y += speed;
+        if (hit) {
+            if (obj.type === "⭐") {
+                score += 10;
+                scoreText.textContent = score;
+            } else {
+                lives--;
+                livesText.textContent = lives;
+            }
 
-        enemy.style.top = y + "px";
-
-        if (collision(player, enemy)) {
-            endGame();
+            objects.splice(i, 1);
+            continue;
         }
 
-        if (y > 550) {
-
-            enemy.remove();
-
-            enemies = enemies.filter(e => e !== enemy);
-
-            score++;
-            scoreText.innerHTML = "Score: " + score;
-
-            speed = 4 + Math.floor(score / 5);
-
+        if (obj.y > 620) {
+            objects.splice(i, 1);
         }
+    }
+}
 
-    });
+function updatePlayer() {
+    if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
+        player.x -= player.speed;
+    }
+
+    if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
+        player.x += player.speed;
+    }
+
+    player.x = Math.max(0, Math.min(440, player.x));
+}
+
+function drawBackground() {
+    ctx.fillStyle = "white";
+
+    for (let i = 0; i < 35; i++) {
+        let x = (i * 83) % 500;
+        let y = (i * 137) % 600;
+
+        ctx.fillRect(x, y, 2, 2);
+    }
+}
+
+function gameLoop(timestamp) {
+    if (!running) return;
+
+    ctx.clearRect(0, 0, 500, 600);
+
+    drawBackground();
+    updatePlayer();
+
+    if (timestamp - lastSpawn > Math.max(350, 1000 - score * 2)) {
+        createObject();
+        lastSpawn = timestamp;
+    }
+
+    drawObjects();
+    drawPlayer();
+    updateObjects();
+
+    if (score > 0 && score % 100 === 0) {
+        speed = 3 + Math.floor(score / 100) * 0.3;
+    }
+
+    if (lives <= 0) {
+        running = false;
+        message.textContent = "GAME OVER! Final Score: " + score;
+        return;
+    }
 
     animation = requestAnimationFrame(gameLoop);
 }
 
-function endGame() {
+function startGame() {
+    if (running) return;
 
-    playing = false;
+    if (lives <= 0) resetGame();
 
-    cancelAnimationFrame(animation);
-
-    document.getElementById("gameOver").style.display = "block";
-
-    document.getElementById("finalScore").innerHTML =
-        "Your Score: " + score;
-
-    document.getElementById("start").style.display = "inline-block";
+    running = true;
+    message.textContent = "Good luck! ⭐";
+    animation = requestAnimationFrame(gameLoop);
 }
 
-document.getElementById("start").onclick = startGame;
-document.getElementById("restart").onclick = startGame;
+function restartGame() {
+    running = false;
+    cancelAnimationFrame(animation);
+    resetGame();
+    startGame();
+}
 
+// Keyboard controls
+document.addEventListener("keydown", e => {
+    keys[e.key] = true;
+
+    if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+        e.preventDefault();
+    }
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.key] = false;
+});
+
+// Mobile and PC button controls
+function addControl(id, key) {
+    const btn = document.getElementById(id);
+
+    btn.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        keys[key] = true;
+    });
+
+    function release() {
+        keys[key] = false;
+    }
+
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointerleave", release);
+    btn.addEventListener("pointercancel", release);
+}
+
+addControl("left", "ArrowLeft");
+addControl("right", "ArrowRight");
+
+document.getElementById("start").onclick = startGame;
+document.getElementById("restart").onclick = restartGame;
+
+resetGame();
 </script>
 
 </body>
